@@ -17,9 +17,6 @@ jobs:
   build-and-release:
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Determine Release Tag
         id: get_tag
         shell: bash
@@ -33,6 +30,16 @@ jobs:
           fi
           echo "TAG_NAME=$TAG" >> $GITHUB_ENV
           echo "Processing for release tag: $TAG"
+
+      # 本仓库使用 SHA-256 对象格式，actions/checkout 无法识别 64 位提交哈希，改用 git clone（自动识别对象格式）
+      - name: Checkout repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" clone --depth 1 --branch "$TAG_NAME" "https://github.com/${{ github.repository }}.git" .
+          git log -1 --format='%H %s'
 
       - name: Configure CMake (x64)
         run: |
